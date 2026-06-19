@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Módulo logstash-gelf para WildFly 21+
+  Copie esta pasta para:
+    $WILDFLY_HOME/modules/system/layers/base/biz/paluch/logging/main/
+
+  Baixe o JAR (mesma versão do module.xml):
+    https://repo1.maven.org/maven2/biz/paluch/logging/logstash-gelf/1.15.1/logstash-gelf-1.15.1.jar
+
+  Ou use o pacote pronto (classifier logging-module):
+    https://repo1.maven.org/maven2/biz/paluch/logging/logstash-gelf/1.15.1/logstash-gelf-1.15.1-logging-module.zip
+-->
+<module xmlns="urn:jboss:module:1.9" name="biz.paluch.logging">
+    <resources>
+        <resource-root path="logstash-gelf-1.15.1.jar"/>
+    </resources>
+    <dependencies>
+        <module name="javax.api"/>
+        <module name="org.jboss.logmanager"/>
+        <module name="org.slf4j"/>
+    </dependencies>
+</module>

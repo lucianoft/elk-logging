@@ -1,0 +1,15 @@
+# Dados locais / runtime
+kibana/data/
+*.log
+
+# Secrets locais (mantenha .env.example versionado se necessário)
+# .env
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.iml

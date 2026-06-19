@@ -1,0 +1,98 @@
+<!--
+  WildFly 21 — subsystem de logging com GELF → Logstash (UDP 12201)
+
+  COMO USAR:
+  1. Instale o módulo GELF (veja install-gelf-module.sh ou README)
+  2. Abra $WILDFLY_HOME/standalone/configuration/standalone.xml
+  3. Localize o bloco:
+       <subsystem xmlns="urn:jboss:domain:logging:8.0"> ... </subsystem>
+  4. Substitua TODO esse bloco pelo conteúdo abaixo (sem este comentário inicial)
+  5. Ajuste host/port em <property name="host" ...> se o Logstash não estiver em localhost
+  6. Reinicie ou: bin/jboss-cli.sh --connect --file=configure-gelf.cli
+
+  Cenários de host:
+    - WildFly e Docker na mesma máquina Windows: udp:localhost
+    - WildFly no Windows, Logstash no WSL: udp:localhost (porta 12201 publicada no compose)
+    - WildFly em outro servidor: udp:IP_DO_SERVIDOR_ELK
+
+  Kibana: filtro source:wildfly-gelf  |  facility: wildfly-app
+-->
+<subsystem xmlns="urn:jboss:domain:logging:8.0">
+    <console-handler name="CONSOLE">
+        <level name="INFO"/>
+        <formatter>
+            <named-formatter name="COLOR-PATTERN"/>
+        </formatter>
+    </console-handler>
+
+    <periodic-rotating-file-handler name="FILE" autoflush="true">
+        <formatter>
+            <named-formatter name="PATTERN"/>
+        </formatter>
+        <file relative-to="jboss.server.log.dir" path="server.log"/>
+        <suffix value=".yyyy-MM-dd"/>
+        <append value="true"/>
+    </periodic-rotating-file-handler>
+
+    <!-- Handler GELF — envia logs ao Logstash (porta UDP 12201) -->
+    <custom-handler name="GELF" class="biz.paluch.logging.gelf.wildfly.WildFlyGelfLogHandler" module="biz.paluch.logging">
+        <level name="INFO"/>
+        <properties>
+            <property name="host" value="udp:localhost"/>
+            <property name="port" value="12201"/>
+            <property name="version" value="1.1"/>
+            <property name="facility" value="wildfly-app"/>
+            <property name="extractStackTrace" value="true"/>
+            <property name="filterStackTrace" value="true"/>
+            <property name="includeLogMessageParameters" value="true"/>
+            <property name="includeLocation" value="true"/>
+            <property name="includeFullMdc" value="true"/>
+            <property name="timestampPattern" value="yyyy-MM-dd HH:mm:ss,SSS"/>
+            <property name="maximumMessageSize" value="8192"/>
+            <property name="additionalFields" value="environment=development"/>
+            <property name="additionalFieldTypes" value="environment=String"/>
+        </properties>
+    </custom-handler>
+
+    <logger category="com.arjuna">
+        <level name="WARN"/>
+        <handlers>
+            <handler name="CONSOLE"/>
+        </handlers>
+    </logger>
+    <logger category="io.jaegertracing.Configuration">
+        <level name="WARN"/>
+    </logger>
+    <logger category="org.jboss.as.config">
+        <level name="DEBUG"/>
+    </logger>
+    <logger category="sun.rmi">
+        <level name="WARN"/>
+    </logger>
+
+    <!-- Ajuste o pacote da sua aplicação -->
+    <logger category="com.suaempresa">
+        <level name="INFO"/>
+        <handlers>
+            <handler name="GELF"/>
+            <handler name="CONSOLE"/>
+            <handler name="FILE"/>
+        </handlers>
+    </logger>
+
+    <root-logger>
+        <level name="INFO"/>
+        <handlers>
+            <handler name="CONSOLE"/>
+            <handler name="FILE"/>
+            <handler name="GELF"/>
+        </handlers>
+    </root-logger>
+
+    <formatter name="PATTERN">
+        <pattern-formatter pattern="%d{yyyy-MM-dd HH:mm:ss,SSS} %-5p [%c] (%t) %s%e%n"/>
+    </formatter>
+    <formatter name="COLOR-PATTERN">
+        <pattern-formatter pattern="%K{level}%d{HH:mm:ss,SSS} %-5p [%c] (%t) %s%e%n"/>
+    </formatter>
+</subsystem>

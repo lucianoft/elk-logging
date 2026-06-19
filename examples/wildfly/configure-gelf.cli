@@ -1,0 +1,34 @@
+# WildFly 21 — configura GELF via CLI (alternativa a editar standalone.xml)
+# Uso:
+#   1. Instale o módulo GELF (install-gelf-module.sh ou install-gelf-module.ps1)
+#   2. Inicie o WildFly
+#   3. bin/jboss-cli.sh --connect --file=examples/wildfly/configure-gelf.cli
+#
+# Ajuste host se necessário (IP do servidor ELK):
+#   udp:localhost          — Logstash na mesma máquina
+#   udp:192.168.1.100      — Logstash em outro host
+
+batch
+
+/subsystem=logging/custom-handler=GELF:add(module=biz.paluch.logging, class=biz.paluch.logging.gelf.wildfly.WildFlyGelfLogHandler, properties={ \
+    host => "udp:localhost", \
+    port => "12201", \
+    version => "1.1", \
+    facility => "wildfly-app", \
+    extractStackTrace => "true", \
+    filterStackTrace => "true", \
+    includeLogMessageParameters => "true", \
+    includeLocation => "true", \
+    includeFullMdc => "true", \
+    timestampPattern => "yyyy-MM-dd HH:mm:ss,SSS", \
+    maximumMessageSize => "8192", \
+    additionalFields => "environment=development", \
+    additionalFieldTypes => "environment=String" \
+})
+
+/subsystem=logging/root-logger=ROOT:write-attribute(name=handlers, value=["CONSOLE","FILE","GELF"])
+
+/subsystem=logging/logger=com.suaempresa:add(level=INFO, handlers=["GELF","CONSOLE","FILE"])
+
+run-batch
+:reload

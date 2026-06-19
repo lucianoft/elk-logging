@@ -1,0 +1,1 @@
+WILDFLY_LOG %{DATESTAMP:log_timestamp} %{WORD:level} \[%{DATA:logger}\] \(%{DATA:thread}\) %{GREEDYDATA:log_message}

@@ -1,0 +1,22 @@
+filebeat.inputs:
+  - type: log
+    enabled: true
+    paths:
+      - /opt/wildfly/standalone/log/server.log
+    fields:
+      service: wildfly-app
+      environment: production
+    fields_under_root: false
+    multiline:
+      pattern: '^\d{4}-\d{2}-\d{2}'
+      negate: true
+      match: after
+
+output.logstash:
+  hosts: ["localhost:5044"]
+
+processors:
+  - add_fields:
+      target: ''
+      fields:
+        source: wildfly-filebeat

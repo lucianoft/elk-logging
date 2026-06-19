@@ -1,0 +1,143 @@
+
+services:
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.13.4
+    container_name: elasticsearch
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=true
+      - xpack.security.authc.api_key.enabled=true
+      - ES_JAVA_OPTS=${ES_JAVA_OPTS:--Xms1g -Xmx1g}
+      - ELASTIC_PASSWORD=${ELASTIC_PASSWORD:-Elastic123!}
+      - KIBANA_SYSTEM_PASSWORD=${KIBANA_SYSTEM_PASSWORD:-Kibana123!}
+      - LOGSTASH_SYSTEM_PASSWORD=${LOGSTASH_SYSTEM_PASSWORD:-Logstash123!}
+      - ILM_RETENTION_DAYS=${ILM_RETENTION_DAYS:-30}
+      - CLUSTER_NAME=${CLUSTER_NAME:-elk-secure-cluster}
+      - NODE_NAME=${NODE_NAME:-elasticsearch-node}
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+      nofile:
+        soft: 65536
+        hard: 65536
+    volumes:
+      - elasticsearch_data:/usr/share/elasticsearch/data
+      - ./elasticsearch/scripts:/usr/share/elasticsearch/scripts
+    ports:
+      - "9200:9200"
+    networks:
+      - elk-network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf -u elastic:${ELASTIC_PASSWORD:-Elastic123!} http://localhost:9200/_cluster/health && test -f /usr/share/elasticsearch/data/.setup-completed"]
+      interval: 15s
+      timeout: 10s
+      retries: 30
+      start_period: 180s
+    restart: unless-stopped
+    mem_limit: 2g
+    command: >
+      /bin/sh -c "
+      /usr/local/bin/docker-entrypoint.sh eswrapper &
+      ES_PID=$$!;
+      /usr/share/elasticsearch/scripts/setup-users.sh;
+      wait $$ES_PID
+      "
+
+  logstash:
+    image: docker.elastic.co/logstash/logstash:8.13.4
+    container_name: logstash
+    environment:
+      - LS_JAVA_OPTS=${LS_JAVA_OPTS:--Xms512m -Xmx512m}
+      - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
+      - ELASTICSEARCH_USERNAME=logstash_user
+      - ELASTICSEARCH_PASSWORD=${LOGSTASH_SYSTEM_PASSWORD:-Logstash123!}
+      - ELASTICSEARCH_SSL_VERIFICATIONMODE=none
+      - XPACK_MONITORING_ENABLED=false
+      - XPACK_MANAGEMENT_ENABLED=false
+    volumes:
+      - ./logstash/pipeline:/usr/share/logstash/pipeline
+      - ./logstash/config:/usr/share/logstash/config
+      - ./logstash/patterns:/usr/share/logstash/patterns
+      - logstash_data:/usr/share/logstash/data
+    ports:
+      - "5000:5000"
+      - "5000:5000/udp"
+      - "5044:5044"
+      - "12201:12201/udp"
+      - "9600:9600"
+    networks:
+      - elk-network
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9600/_node/pipelines/main | grep -q '\"workers\"'"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 180s
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.13.4
+    container_name: kibana
+    user: root
+    environment:
+      - SERVER_NAME=kibana
+      - SERVER_HOST=0.0.0.0
+      - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
+      - ELASTICSEARCH_USERNAME=kibana_system
+      - ELASTICSEARCH_PASSWORD=${KIBANA_SYSTEM_PASSWORD:-Kibana123!}
+      - ELASTIC_PASSWORD=${ELASTIC_PASSWORD:-Elastic123!}
+      - KIBANA_SYSTEM_PASSWORD=${KIBANA_SYSTEM_PASSWORD:-Kibana123!}
+      - ELASTICSEARCH_SSL_VERIFICATIONMODE=none
+      - ELASTICSEARCH_REQUEST_TIMEOUT=120000
+      - NODE_OPTIONS=--max-old-space-size=1024
+    ports:
+      - "5601:5601"
+    networks:
+      - elk-network
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+      logstash:
+        condition: service_healthy
+    entrypoint: ["/bin/bash", "/usr/local/bin/kibana-entrypoint.sh"]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:5601/api/status && test -f /tmp/setup-completed"]
+      interval: 20s
+      timeout: 15s
+      retries: 15
+      start_period: 300s
+    volumes:
+      - ./kibana/data:/usr/share/kibana/data
+      - ./kibana/setup/kibana_setup.sh:/usr/local/bin/kibana-setup.sh
+      - ./kibana/setup/kibana-entrypoint.sh:/usr/local/bin/kibana-entrypoint.sh
+    restart: unless-stopped
+    mem_limit: 1g
+
+  filebeat:
+    image: docker.elastic.co/beats/filebeat:8.13.4
+    container_name: filebeat
+    user: root
+    volumes:
+      - ./filebeat/filebeat.docker.yml:/usr/share/filebeat/filebeat.yml:ro
+      - ./examples/wildfly/sample-logs:/var/log/wildfly:ro
+    networks:
+      - elk-network
+    depends_on:
+      logstash:
+        condition: service_healthy
+    restart: unless-stopped
+    command: ["filebeat", "-e", "-strict.perms=false"]
+
+volumes:
+  elasticsearch_data:
+    driver: local
+  logstash_data:
+    driver: local
+
+networks:
+  elk-network:
+    driver: bridge

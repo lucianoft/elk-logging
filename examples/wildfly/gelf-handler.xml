@@ -1,0 +1,29 @@
+<!-- Fragmento mínimo — handler GELF para colar dentro do subsystem logging -->
+<!-- WildFly 21: xmlns="urn:jboss:domain:logging:8.0" -->
+<!-- Arquivo completo pronto: standalone-logging-gelf.xml -->
+
+<custom-handler name="GELF" class="biz.paluch.logging.gelf.wildfly.WildFlyGelfLogHandler" module="biz.paluch.logging">
+    <level name="INFO"/>
+    <properties>
+        <property name="host" value="udp:localhost"/>
+        <property name="port" value="12201"/>
+        <property name="version" value="1.1"/>
+        <property name="facility" value="wildfly-app"/>
+        <property name="extractStackTrace" value="true"/>
+        <property name="filterStackTrace" value="true"/>
+        <property name="includeFullMdc" value="true"/>
+        <property name="additionalFields" value="environment=development"/>
+    </properties>
+</custom-handler>
+
+<!-- Inclua GELF no root-logger (ou só nos loggers da sua app): -->
+<!--
+<root-logger>
+    <level name="INFO"/>
+    <handlers>
+        <handler name="CONSOLE"/>
+        <handler name="FILE"/>
+        <handler name="GELF"/>
+    </handlers>
+</root-logger>
+-->
